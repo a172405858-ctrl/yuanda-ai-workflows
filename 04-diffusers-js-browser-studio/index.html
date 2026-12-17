@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Diffusers.js · Local WebGPU Pre-Flight & Starter (Yuanda AI)</title>
+  <style>
+    body { margin: 0; min-height: 100vh; background: radial-gradient(circle at top, #152548, #081020 70%); color: #f4f7ff; font: 15px/1.6 -apple-system, BlinkMacSystemFont, sans-serif; display: grid; place-items: center; padding: 24px; }
+    .card { width: min(760px, 100%); background: rgba(12, 22, 46, 0.88); border: 1.5px solid #d4a847; border-radius: 14px; padding: 28px; box-shadow: 0 24px 60px rgba(0,0,0,0.5); }
+    h1 { margin: 0 0 6px; color: #ffe699; font-size: 24px; }
+    .sub { color: #a9c1e8; margin: 0 0 20px; font-size: 14px; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    select, textarea, button { font: inherit; border-radius: 8px; border: 1px solid rgba(212,168,71,0.45); background: #0a1428; color: #f4f7ff; padding: 10px 12px; }
+    textarea { width: 100%; min-height: 82px; box-sizing: border-box; }
+    button { background: linear-gradient(135deg, #ffe699, #c89b3c); color: #091224; font-weight: 800; cursor: pointer; border: 0; padding: 10px 20px; }
+    .status { padding: 12px 14px; border-radius: 8px; background: rgba(86,240,255,0.08); border: 1px solid rgba(86,240,255,0.35); font-family: ui-monospace, Menlo, monospace; font-size: 13px; white-space: pre-wrap; }
+    code { color: #8cf4ff; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Diffusers.js · Local WebGPU Browser Studio Starter</h1>
+    <p class="sub">Zero server · Zero API key · 100% local Chrome WebGPU pre-flight checker & starter scaffold (MIT · Yuanda AI)</p>
+    <div id="gpu" class="status">Checking WebGPU adapter...</div>
+    <div class="row" style="margin-top:16px">
+      <select id="model">
+        <option value="black-forest-labs/FLUX.3-Klein">Image · FLUX.3 Klein (16GB+)</option>
+        <option value="Qwen/Qwen-Image-2.1">Image · Qwen-Image 2.1 (16GB+)</option>
+        <option value="ideogram/Ideogram-4.6">Image · Ideogram 4.6 (16GB+)</option>
+        <option value="bonsai/Bonsai-Image">Image · Bonsai Light (8GB+)</option>
+        <option value="Wan-AI/Wan-2.1">Video · Wan 2.1 T2V (24GB+)</option>
+        <option value="ACE-Step/ACE-Step-1.5-XL-Turbo">Music · ACE-Step 1.5 XL Turbo (8GB+)</option>
+      </select>
+      <button id="copySnippet">Copy Ready-to-Run JS Snippet</button>
+    </div>
+    <textarea id="prompt">Grand champagne-gold obsidian observatory, volumetric god-rays, floating prismatic crystal prism, 4k game splash art</textarea>
+    <pre id="out" class="status" style="margin-top:14px"></pre>
+  </main>
+  <script type="module">
+    const gpuEl = document.getElementById('gpu');
+    const outEl = document.getElementById('out');
+    const modelEl = document.getElementById('model');
+    const promptEl = document.getElementById('prompt');
+
+    async function checkGPU() {
+      if (!navigator.gpu) {
+        gpuEl.textContent = 'WebGPU NOT detected. Open chrome://gpu in Chrome/Edge and enable Hardware Accelerated WebGPU.';
+        return;
+      }
+      const adapter = await navigator.gpu.requestAdapter();
+      if (!adapter) {
+        gpuEl.textContent = 'WebGPU API present, but no GPU adapter returned.';
+        return;
+      }
+      const info = adapter.info || {};
+      const maxBufMB = Math.round((adapter.limits?.maxBufferSize || 0) / 1048576);
+      gpuEl.textContent = `WebGPU READY | Vendor: ${info.vendor || 'detected'} | Arch: ${info.architecture || 'local GPU'} | Max Buffer: ${maxBufMB} MB`;
+    }
+
+    function renderSnippet() {
+      const m = modelEl.value;
+      const p = promptEl.value.replace(/"/g, '\\"');
+      outEl.textContent = `import { DiffusionPipeline } from "@huggingface/diffusers";\n\nconst pipe = await DiffusionPipeline.from_pretrained("${m}", {\n  device: "webgpu",\n  dtype: "fp16",\n});\n\nconst output = await pipe.generate({\n  prompt: "${p}",\n  steps: 8,\n  seed: 20261217,\n});\n\n// Free GPU buffers before switching models\nawait pipe.dispose();`;
+    }
+
+    modelEl.onchange = renderSnippet;
+    promptEl.oninput = renderSnippet;
+    document.getElementById('copySnippet').onclick = async () => {
+      await navigator.clipboard.writeText(outEl.textContent);
+      document.getElementById('copySnippet').textContent = 'Copied!';
+      setTimeout(() => (document.getElementById('copySnippet').textContent = 'Copy Ready-to-Run JS Snippet'), 1500);
+    };
+
+    checkGPU();
+    renderSnippet();
+  </script>
+</body>
+</html>
